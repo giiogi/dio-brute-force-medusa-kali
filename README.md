@@ -2,57 +2,44 @@
 
 > **Aviso Ético:** este projeto foi feito exclusivamente para fins educacionais em um laboratório local e isolado.
 
-## 🎯 Objetivo do Projeto
+## Objetivo do Projeto
 
 Desenvolvido durante o **Bootcamp Santander Cibersegurança (DIO)**, este projeto documenta a execução de testes de força bruta em um ambiente de laboratório isolado. O objetivo principal é demonstrar na prática como a falta de políticas robustas de autenticação permite que invasores descubram credenciais válidas de forma automatizada, reforçando a importância de controles defensivos para proteger sistemas e redes.
 
-## 🔍 Cenários e Serviços Avaliados
+## Cenários e Serviços Avaliados
 
 Utilizando o **Kali Linux** e a ferramenta **Medusa**, explorei falhas de autenticação em três serviços essenciais:
-
 1. **FTP:** Teste de força bruta direto no protocolo de transferência de arquivos, explorando a ausência de bloqueio por tentativas falhas.
 2. **Aplicação Web (DVWA):** Ataque automatizado via formulário HTTP (-M http), simulando a invasão de painéis de login web sem mecanismos de limitação de requisições.
 3. **SMB:** Enumeração e tentativa de quebra de senhas em compartilhamentos de rede, demonstrando o impacto de credenciais fracas em ambientes corporativos.
 
----
-
-## 🖥️ Ambiente de Laboratório
+## Ambiente de Laboratório
 - **Hypervisor:** VirtualBox (rede isolada `Host-only` / `HostNetwork`)
 - **Máquina Atacante:** Kali Linux (`192.168.56.2`)
 - **Máquina Alvo:** Metasploitable 2 (`192.168.56.3`)
-- 
-### 📡 Conectividade e Varredura Inicial
 
+### Conectividade e Varredura Inicial
 Antes de iniciar os testes de força bruta, realizei a etapa de reconhecimento para validar a comunicação com a máquina alvo e mapear a superfície de ataque:
 
-1. **Identificação de IP e Conectividade (`ping`):
-   ** Após obter o endereço IP do alvo na rede isolada do laboratório (via `ip a` na máquina vítima) utilizei o comando `ping -c 4 192.168.56.3` a partir do Kali Linux para confirmar que os pacotes ICMP estavam chegando e que havia estabilidade na comunicação entre os hosts.
+1. **Identificação de IP e Conectividade (`ping`):** Após obter o endereço IP do alvo na rede isolada do laboratório (via `ip a` na máquina vítima) utilizei o comando `ping -c 4 192.168.56.3` a partir do Kali Linux para confirmar que os pacotes ICMP estavam chegando e que havia estabilidade na comunicação entre os hosts.
    
-2. **Mapeamento de Portas e Serviços (`nmap`):
-   ** Com a conectividade validada, executei uma varredura com o **Nmap** (`nmap -sV 192.168.56.`) para identificar quais portas estavam abertas e enumerar as versões dos serviços ativos. Essa etapa foi essencial para confirmar a disponibilidade dos alvos do laboratório: **FTP** (porta 21), **HTTP/Web** (porta 80) e **SMB** (portas 139/445).
-
+2. **Mapeamento de Portas e Serviços (`nmap`):** Com a conectividade validada, executei uma varredura com o **Nmap** (`nmap -sV 192.168.56.3`) para identificar quais portas estavam abertas e enumerar as versões dos serviços ativos. Essa etapa foi essencial para confirmar a disponibilidade dos alvos do laboratório: **FTP** (porta 21), **HTTP/Web** (porta 80) e **SMB** (portas 139/445).
 
 ```bash
 ping -c 3 192.168.56.3
-nmap -sV 21,22,80,445,139 192.168.56.3
-
+nmap -sV -p 21,22,80,445,139 192.168.56.3
 ```
-
 ![IP do Metasploitable 2](images/01-ip-metasploitable.png)
 ![Teste de conectividade](images/02-lab-ping.png)
 ![Varredura de portas com Nmap](images/04-nmap-sv.png)
 
----
-
 ###  Criação das Wordlists (`users.txt` e `pass.txt`)
-
 Para automatizar as tentativas de autenticação no Medusa, utilizei dois arquivos de texto simples  chamados de **wordlists**  armazenados no diretório `/wordlists`:
 
 * **`users.txt`:** Contém uma lista de possíveis nomes de usuário (um por linha), como `admin`, `user`, `msfadmin` ou `root`, que a ferramenta testa sequencialmente contra o serviço alvo.
 * **`pass.txt`:** Reúne um conjunto de senhas comuns ou previsíveis (como `123456`, `password`, `admin`, `msfadmin`) que serão combinadas com cada usuário da primeira lista.
 
 #### Como os arquivos foram criados no Kali Linux
-
 Organizei o ambiente de trabalho pelo terminal criando um diretório dedicado e populando os arquivos diretamente via linha de comando:
 
 1. **Criação dos arquivos de wordlist:**
@@ -60,15 +47,8 @@ Organizei o ambiente de trabalho pelo terminal criando um diretório dedicado e 
 echo -e "123456\npassword\nqwerty\nmsfadmin" > pass.txt
 echo -e 'user\nmsfadmin\nadmin\nroot' > users.txt 
 ```
-\
-
----
-
-## ⚔️ Cenário 1 — Força Bruta em FTP
-
+## Cenário 1 — Força Bruta em FTP
 Com a porta **21 (FTP)** identificada como aberta na varredura inicial, executei o **Medusa** apontando para as wordlists criadas anteriormente para testar combinações automatizadas de login.
-
-### Comando Executado
 
 ```bash
 medusa -h 192.168.56.3 -U users.txt -P pass.txt -M ftp
@@ -78,14 +58,10 @@ Após testar as combinações, o Medusa identificou a credencial válida (msfadm
 ![Medusa testando FTP](images/05-medusa-ftp.png)
 ![Login validado no FTP](images/06-ftp-login-sucesso.png)
 
----
-
-## 🌐 Cenário 2 — Formulário Web (DVWA) e Falsos-Positivos
-
+## Cenário 2 — Formulário Web (DVWA) e Falsos-Positivos
 Diferente de protocolos baseados em estado como o FTP, os formulários de autenticação web exigem entender como a aplicação processa os dados enviados antes de automatizar o ataque.
 
 ### 1. Inspeção do Formulário de Login
-
 Antes de executar o Medusa, acessei a página de login do **DVWA** (`http://192.168.56.3/dvwa/login.php`) pelo navegador e utilizei as **Ferramentas do Desenvolvedor (DevTools — `F12`)** nas abas *Inspector* e *Network* para mapear a estrutura da requisição:
 
 * **Método de envio:** `POST`
@@ -93,7 +69,6 @@ Antes de executar o Medusa, acessei a página de login do **DVWA** (`http://192.
 * **Campos do formulário:** `username` e `password`
 
 ### 2. Execução do Medusa (`-M http`) e o Problema dos Falsos-Positivos
-
 Com os parâmetros identificados, executei o Medusa utilizando o módulo `-M http` apontando para o diretório da aplicação:
 
 ```bash
@@ -107,12 +82,11 @@ Por que ocorreram falsos-positivos e como o acesso foi validado: Ao executar o c
 
 ---
 
-## 🔗 Cenário 3 — Enumeração SMB, Password Spraying e `smbclient`
+## Cenário 3 — Enumeração SMB, Password Spraying e `smbclient`
 
 Com as portas **139** e **445 (SMB)** abertas no alvo (`192.168.56.3`), executei um fluxo completo combinando reconhecimento prévio, ataque automatizado de credenciais e validação dos compartilhamentos expostos na rede.
 
 ### 1. Enumeração com `enum4linux`
-
 Antes de iniciar as tentativas de senha, utilizei o **`enum4linux`** para coletar informações expostas pelo serviço SMB sem necessidade de autenticação prévia (sessão nula):
 
 ```bash
@@ -121,7 +95,6 @@ enum4linux -a 192.168.56.3
 Essa etapa permitiu mapear nomes de usuários válidos do sistema (como msfadmin, root, user, entre outros), grupos locais, políticas de senha e os compartilhamentos de rede disponíveis no servidor — alimentando a wordlist de usuários com alvos reais.
 
 ### 2. Ataque de Password Spraying no SMB com Medusa
-
 De posse dos usuários enumerados, executei o Medusa utilizando o módulo smbnt para testar combinações de senhas comuns contra as contas identificadas (técnica conhecida como Password Spraying, que evita bloquear uma única conta com muitas tentativas seguidas):
 
 ``` bash
@@ -129,6 +102,7 @@ medusa -h 192.168.56.3 -U smb_users.txt -P senhas_spray.txt -M smbnt -t 2 -T 50
 ```
 A ferramenta confirmou como válida ([SUCCESS]) a credencial msfadmin / msfadmin.
 
+### 3. Validação de Acesso com smbclient
 Para comprovar o acesso real ao serviço SMB e listar os diretórios compartilhados disponíveis para o usuário comprometido, utilizei o utilitário smbclient:
 ```bash
 smbclient -L //192.168.56.3 -U msfadmin
@@ -139,9 +113,7 @@ Após informar a senha msfadmin, o servidor autenticou a sessão e exibiu a tabe
 ![Credencial encontrada no SMB](images/11-medusa-smb-found.png)
 ![Acesso validado via smbclient](images/12-smbclient-acesso.png)
 
----
-
-## 🛡️ Recomendações de Defesa e Mitigação
+## Recomendações de Defesa e Mitigação
 
 Sob uma perspectiva de **Purple Team** — unindo o conhecimento obtido na simulação ofensiva à implementação de controles defensivos —, os cenários explorados neste laboratório poderiam ser mitigados em ambientes corporativos por meio das seguintes boas práticas:
 
